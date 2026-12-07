@@ -110,7 +110,7 @@ else
   fail "the migration is not visible: $out"
 fi
 if grep -qE '^ +-53  Gold  \(2000 -> 1947\)$' <<<"$out" && ! grep -q "Spawner" <<<"$out"; then pass "decay shows as Gold -53, and an unchanged type is not listed"; else fail "the smaller moves: $out"; fi
-if grep -A1 '^Mobiles' <<<"$out" | grep -q "every type holds the same count"; then pass "mobiles: every type holds the same count"; else fail "mobiles: $out"; fi
+if grep -A1 '^Mobiles' <<<"$out" | grep "every type holds the same count" >/dev/null; then pass "mobiles: every type holds the same count"; else fail "mobiles: $out"; fi
 
 echo; echo "=== what it refuses rather than guesses ==="
 echo

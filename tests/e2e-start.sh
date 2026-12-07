@@ -34,7 +34,7 @@ run() {  # name, wrapped|bare
   else
     docker run -d --name "$1" "${@:3}" "$IMAGE" >/dev/null
   fi
-  for _ in $(seq 1 30); do docker logs "$1" 2>&1 | grep -q 'Console input' && return 0; sleep 1; done
+  for _ in $(seq 1 30); do docker logs "$1" 2>&1 | grep 'Console input' >/dev/null && return 0; sleep 1; done
   return 1
 }
 mtime() { docker exec "$1" sh -c 'stat -c %Y /app/World/Saves/Items/Items.bin 2>/dev/null || echo none'; }
@@ -43,9 +43,9 @@ echo "    $IMAGE"
 echo
 echo "=== the image's own entrypoint (the control) ==="
 if run "$C1" bare; then
-  docker logs "$C1" 2>&1 | grep -q 'headless' && pass "headless: no console to save on" || fail "the stand-in had a console under the image's own entrypoint"
+  docker logs "$C1" 2>&1 | grep 'headless' >/dev/null && pass "headless: no console to save on" || fail "the stand-in had a console under the image's own entrypoint"
   docker stop -t 30 "$C1" >/dev/null
-  [ "$(docker inspect -f '{{.State.ExitCode}}' "$C1")" = 143 ] && ! docker logs "$C1" 2>&1 | grep -q 'World saved' \
+  [ "$(docker inspect -f '{{.State.ExitCode}}' "$C1")" = 143 ] && ! docker logs "$C1" 2>&1 | grep 'World saved' >/dev/null \
     && pass "a stop: exit 143, and no world written" || fail "the control wrote a world, or exited $(docker inspect -f '{{.State.ExitCode}}' "$C1")"
 else
   fail "the image's own entrypoint never started the stand-in"
