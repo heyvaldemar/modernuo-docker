@@ -27,7 +27,7 @@ Copy your Ultima Online client files into `uodata/` (see [Game data](#game-data)
 docker compose up -d --build
 ```
 
-The shard listens on TCP 2593. First start creates the world; subsequent starts load it from `data/Saves/`.
+The shard listens on TCP 2593. The `config/` directory is mounted read-write on purpose: ModernUO appends new settings to its own files at startup (0.15.6.292 added a key to `modernuo.json`), and a configuration mounted read-only makes that start fail. Do not add `:ro` to it. First start creates the world; subsequent starts load it from `data/Saves/`.
 
 To upgrade, change `MODERNUO_REF` in `.env` and rebuild:
 
@@ -224,7 +224,7 @@ If it prints, and `./data` holds no world, copy it out before anything is recrea
 mkdir -p data/Saves && docker cp modernuo:/app/Saves.next/. data/Saves/
 ```
 
-The health check now asks two questions rather than one: is the process up, and has it written its world to disk inside `MODERNUO_SAVE_MAX_AGE` minutes. The second is the one that catches a full disk, a wrong permission, a broken mount, or the next upstream rearrangement, none of which a process check can see. It does not speak the game protocol on 2593, deliberately: a client's login is the only question the shard answers before a session, ModernUO creates an account on the first login it does not know (`accountHandler.enableAutoAccountCreation`, true by default in 0.15.6.264), and without the UO client files, which are not the repository's to ship, no CI can start a shard to prove a protocol check against. A stalled world loop stops the saves, and that turns this check red within the save window. It asks from inside the container: healthy does not prove the port is published on the host or open in your firewall.
+The health check now asks two questions rather than one: is the process up, and has it written its world to disk inside `MODERNUO_SAVE_MAX_AGE` minutes. The second is the one that catches a full disk, a wrong permission, a broken mount, or the next upstream rearrangement, none of which a process check can see. It also asks whether 2593 is in LISTEN, read from `/proc/net/tcp` and `/proc/net/tcp6` inside the container (`MODERNUO_LISTEN_PORT` if the shard listens elsewhere): alive is not serving, and a server that dies at startup can leave `dotnet` running with its last save still fresh and its port never opened. It does not speak the game protocol on 2593, deliberately: a client's login is the only question the shard answers before a session, ModernUO creates an account on the first login it does not know (`accountHandler.enableAutoAccountCreation`, true by default in 0.15.6.264), and without the UO client files, which are not the repository's to ship, no CI can start a shard to prove a protocol check against. A stalled world loop stops the saves, and that turns this check red within the save window. It asks from inside the container: healthy does not prove the port is published on the host or open in your firewall.
 
 ### Do not give the container a TTY
 

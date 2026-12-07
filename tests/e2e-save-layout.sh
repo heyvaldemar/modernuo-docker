@@ -144,7 +144,34 @@ docker run -d --name "$HC" -v "$PWD/tools/healthcheck.sh:/healthcheck.sh:ro" "$R
 for _ in $(seq 1 30); do docker exec "$HC" sh -c 'pgrep -x dotnet >/dev/null' 2>/dev/null && break; sleep 0.5; done
 hc() { MODERNUO_SAVE_MAX_AGE="${1:-20}" docker exec -e MODERNUO_SAVE_FILE=/tmp/w/Items.bin -e MODERNUO_SAVE_MAX_AGE "$HC" sh /healthcheck.sh; }
 docker exec "$HC" sh -c 'mkdir -p /tmp/w && touch /tmp/w/Items.bin'
-if hc; then pass "process up, save written just now: healthy"; else fail "a fresh save was called unhealthy"; fi
+# ALIVE IS NOT SERVING. A shard whose server died at startup with "press return
+# to exit" left dotnet running, the last save fresh from the run before, and
+# its port never opened. Process up plus a fresh save said healthy: the
+# stand-in is that shard. The check as it was (tests/fixtures/healthcheck-save-only.sh,
+# the control) passes it; the check now fails it.
+docker cp tests/fixtures/healthcheck-save-only.sh "$HC":/old.sh
+if docker exec -e MODERNUO_SAVE_FILE=/tmp/w/Items.bin "$HC" sh /old.sh; then
+  pass "the control: process up and a fresh save, nothing listening, and the old check says healthy"
+else
+  fail "the control did not reproduce the old check's blind spot, so the test below proves nothing"
+fi
+if hc; then fail "process up, save fresh, nothing listening on 2593: passed"; else pass "process up, save fresh, nothing listening on 2593: unhealthy"; fi
+# The listener is a perl one-liner (the runtime image has perl, no nc). It is
+# only a socket in LISTEN: the check reads /proc/net/tcp and never connects.
+listen() { docker exec -d "$HC" perl -MIO::Socket::INET -e '$s = IO::Socket::INET->new(Listen => 5, LocalPort => $ARGV[0], ReuseAddr => 1) or die; sleep 3600' "$1"; sleep 1; }
+listen 2593
+if hc; then pass "process up, save written just now, 2593 listening: healthy"; else fail "a fresh save with the port open was called unhealthy"; fi
+if docker exec -e MODERNUO_LISTEN_PORT=2594 -e MODERNUO_SAVE_FILE=/tmp/w/Items.bin "$HC" sh /healthcheck.sh; then
+  fail "MODERNUO_LISTEN_PORT=2594 passed with only 2593 open"
+else
+  pass "the port is configurable: another port than the one that listens is unhealthy"
+fi
+listen 2594
+if docker exec -e MODERNUO_LISTEN_PORT=2594 -e MODERNUO_SAVE_FILE=/tmp/w/Items.bin "$HC" sh /healthcheck.sh; then
+  pass "MODERNUO_LISTEN_PORT=2594 with 2594 open: healthy"
+else
+  fail "the configured port was open and the check said unhealthy"
+fi
 docker exec "$HC" sh -c 'touch -d "30 minutes ago" /tmp/w/Items.bin'
 if hc; then fail "a save 30 minutes old passed a 20 minute window"; else pass "process up, save 30 minutes old: unhealthy"; fi
 if hc 45; then pass "the window is configurable: 30 minutes old passes a 45 minute window"; else fail "MODERNUO_SAVE_MAX_AGE is not honoured"; fi

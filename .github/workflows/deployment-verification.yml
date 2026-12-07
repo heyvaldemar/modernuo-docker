@@ -231,6 +231,14 @@ jobs:
             echo "::error::Native runtime dependency failed to load"
             exit 1
           fi
+          if grep -q "This exception is fatal" boot.log; then
+            echo "::error::The server hit a fatal exception and is waiting for a key (a missing native library?)"
+            exit 1
+          fi
+          if ! docker compose run --rm --no-deps -T --entrypoint sh modernuo -c 'ldconfig -p | grep -q "libisal.so.2"'; then
+            echo "::error::libisal.so.2 is not in the image"
+            exit 1
+          fi
           if ! grep -qiE "ModernUO|Core:" boot.log; then
             echo "::error::The server binary produced no recognizable startup output"
             exit 1
