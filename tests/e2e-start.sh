@@ -59,8 +59,20 @@ if run "$C2" wrapped; then
   [ "$(grep -c $'\033' <<<"$logs")" = 0 ] && pass "no colour codes in docker logs" || fail "colour codes reached docker logs"
   p1="$(docker exec "$C2" sh -c 'tr "\0" " " </proc/1/cmdline')"
   [[ $p1 == "/bin/bash /start.sh"* ]] && pass "process 1 is tools/start.sh" || fail "process 1 is: $p1"
-  docker exec "$C2" sh /healthcheck.sh && pass "the health check finds the server under start.sh (pgrep -x dotnet)" \
-    || fail "the health check is red with the server running under start.sh"
+  # The stand-in opens no socket, as a real shard without the UO client files
+  # never does: the process is found (pgrep -x dotnet) and the port half of the
+  # check is, rightly, red. Then a listener on 2593 stands in for the shard
+  # that finished loading, and the same check goes green.
+  if docker exec "$C2" sh /healthcheck.sh; then
+    fail "the health check was green under start.sh with nothing listening on 2593"
+  else
+    pass "under start.sh the process is found and nothing listens on 2593: unhealthy, as it must be without a world to serve"
+  fi
+  docker exec -d "$C2" perl -MIO::Socket::INET -e '$s = IO::Socket::INET->new(Listen => 5, LocalPort => 2593, ReuseAddr => 1) or die; sleep 3600'
+  ok=false
+  for _ in $(seq 1 10); do docker exec "$C2" sh /healthcheck.sh && { ok=true; break; }; sleep 1; done
+  [ "$ok" = true ] && pass "the health check finds the server under start.sh (pgrep -x dotnet) once 2593 listens" \
+    || fail "the health check is red with the server running under start.sh and 2593 listening"
   [ "$(mtime "$C2")" = none ] && pass "no world before the stop" || fail "a world before the stop"
   since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   s0=$SECONDS; docker stop -t 60 "$C2" >/dev/null; secs=$((SECONDS - s0))

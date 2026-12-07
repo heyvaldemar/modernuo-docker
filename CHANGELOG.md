@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The image carries `libisal2`.** ModernUO's packet compression loads Intel ISA-L; without it 0.15.6.292 prints "This exception is fatal, press return to exit" and waits for a key. The runtime layer now installs `libisal2`, which upstream lists for Debian and Ubuntu and which needs no symlink (the binding probes `libisal.so.2`).
+- **The health check asks whether the game port listens.** It was "dotnet is running and the world was saved recently", and a server stopped at that fatal exception passed both: the process up, the last save fresh from the run before, port 2593 never opened. It now also needs 2593 in LISTEN (`MODERNUO_LISTEN_PORT` to change it), read from `/proc/net/tcp` and `/proc/net/tcp6` and never connected to, so no account is auto-created and nothing is written to the log. `tests/e2e-start.sh`, whose stand-in shard opens no socket (as a real one without the UO client files never does), now expects unhealthy until a listener on 2593 appears. `tests/e2e-save-layout.sh` runs a live stand-in process that never listens, with a fresh save: the previous check (kept as `tests/fixtures/healthcheck-save-only.sh`, the control) says healthy, the new one unhealthy.
+- **The Dockerfile no longer builds `main` by default.** `ARG MODERNUO_REF=main` meant a plain `docker build` took whatever upstream had that minute. There is no default now and a build without a ref fails by name; `docker-compose.yml` and `.env.example` already pin a release tag.
+
+### Changed
+
+- **The README says `config/` must stay writable.** ModernUO appends new keys to its configuration at startup, so a read-only mount fails the start.
+
 ### Changed
 
 - **uowatch no longer sends an e-mail address with every request.** Its User-Agent carried the project's contact address, so everyone running the template sent it to GitHub's API and to their own webhook on every poll. It now names the repository instead, the way crawlers name theirs. Nothing else in uowatch changed.
