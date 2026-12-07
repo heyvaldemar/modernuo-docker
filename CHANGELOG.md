@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_(no unreleased changes yet)_
+
+## [1.5.1] - 2026-12-07
+
 ### Fixed
 
 - **The image carries `libisal2`.** ModernUO's packet compression loads Intel ISA-L; without it 0.15.6.292 prints "This exception is fatal, press return to exit" and waits for a key. The runtime layer now installs `libisal2`, which upstream lists for Debian and Ubuntu and which needs no symlink (the binding probes `libisal.so.2`).
@@ -294,7 +298,8 @@ ner, bracketed
   configuration on host paths, and UO client data supplied by the operator
   because those files belong to Electronic Arts.
 
-[Unreleased]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.4.8...v1.5.0
 [1.4.8]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.4.7...v1.4.8
 [1.4.7]: https://github.com/heyvaldemar/modernuo-docker/compare/v1.4.6...v1.4.7
